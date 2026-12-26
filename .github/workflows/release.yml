@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: true
+        default: "v4"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # join.sh also verifies the SHA256 and fails the job on mismatch
+      - name: Join the image parts
+        run: sh build/join.sh
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: WaveOS ${{ inputs.tag }}
+          body: |
+            BIOS + UEFI, x86_64. Записать в Rufus в режиме DD, Secure Boot отключить. Установка стирает диск целиком.
+
+            Write with Rufus in DD mode, Secure Boot off. Installing erases the whole disk.
+          files: build/WaveOS4.iso
+          fail_on_unmatched_files: true
