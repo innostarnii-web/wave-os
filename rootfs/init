@@ -1,0 +1,31 @@
+#!/bin/sh
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin HOME=/root TERM=linux TZ=MSK-3 SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+mkdir -p /dev/pts; mount -t devpts pts /dev/pts
+[ -f /etc/wave-installed ] || mount -o remount,size=90% / 2>/dev/null
+if [ ! -f /etc/wave-installed ]; then
+  for a in $(cat /proc/cmdline); do case $a in waveroot=*)
+    n=0; while [ $n -lt 30 ]; do d=$(findfs "${a#waveroot=}" 2>/dev/null) && break; sleep 1; n=$((n+1)); done
+    if mount -t ext4 "$d" /newroot; then umount /dev/pts /dev /sys /proc; exec switch_root /newroot /init; fi
+    echo "WaveOS: cannot mount the installed disk";;
+  esac; done
+else mount -o remount,rw /; fi
+hostname waveos; ip link set lo up
+# compressed swap in RAM
+if [ -e /sys/block/zram0 ]; then
+  echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null
+  echo $(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 2 ))K > /sys/block/zram0/disksize
+  mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
+fi
+for m in /lib/modules-wave/*.ko; do [ -f $m ] && insmod $m; done
+(sleep 3; for i in /sys/class/net/*; do n=${i##*/}; [ $n = lo ] && continue
+   [ -d $i/wireless ] && continue; ip link set $n up; udhcpc -b -i $n >/dev/null 2>&1; done
+ [ -f /etc/wpa.conf ] && wave-wifi auto >/dev/null 2>&1
+ n=0; while [ $n -lt 40 ]; do ip route | grep -q default && break; sleep 3; n=$((n+1)); done
+ # auto download only on an installed system: in live mode it would fill the RAM
+ [ -f /etc/wave-installed ] && ip route | grep -q default && wave-compilers >/var/compilers.log 2>&1) &
+cd /root
+while :; do
+  wave 2>/tmp/wave.log || { echo "Desktop failed:"; cat /tmp/wave.log; setsid cttyhack sh -l; }
+  sleep 1
+done

@@ -1,0 +1,20 @@
+#!/bin/sh
+export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+ip route | grep -q default || { echo "No internet / Нет интернета"; exit 1; }
+mkdir /tmp/comp.lock 2>/dev/null || { echo "Already running / Уже скачивается"; exit 0; }
+trap 'rm -rf /tmp/comp.lock /opt/dl' EXIT
+ntpd -n -q -p pool.ntp.org >/dev/null 2>&1
+mkdir -p /opt/dl; get(){ curl -fsSL --retry 2 -o "$2" "$1"; }
+if [ ! -x /opt/python/bin/python3 ]; then
+  echo "Python..."
+  url=$(curl -fsSL https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest | grep -o 'https://[^"]*cpython-3\.13[^"]*x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz' | head -1)
+  [ -n "$url" ] && get "$url" /opt/dl/py.tgz && tar -xzf /opt/dl/py.tgz -C /opt && echo "Python OK" || echo "Python failed"
+  rm -f /opt/dl/py.tgz
+fi
+if [ ! -x /opt/ziglang/zig ]; then
+  if [ ! -f /etc/wave-installed ]; then echo "C/C++ скачается после установки на диск"
+  elif [ "$(df -m / | awk 'END{print $(NF-2)}')" -lt 700 ]; then echo "C/C++: мало места на диске / not enough space"
+  else echo "C/C++ (zig)..."
+    get https://files.pythonhosted.org/packages/59/e3/2a34676370a11c36b7cd04ffb2439c1089c0530cf4b01408c77cf7f8d9c3/ziglang-0.17.1-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.musllinux_1_1_x86_64.whl /opt/dl/zig.zip && unzip -q -o /opt/dl/zig.zip 'ziglang/*' -d /opt && chmod +x /opt/ziglang/zig && echo "C/C++ OK" || echo "C/C++ failed"
+  fi
+fi

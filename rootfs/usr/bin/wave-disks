@@ -1,0 +1,8 @@
+#!/bin/sh
+for s in /sys/block/sd* /sys/block/vd* /sys/block/nvme* /sys/block/mmcblk[0-9]; do
+  [ -e $s ] || continue; d=/dev/${s##*/}
+  [ "$(cat $s/size)" -gt 0 ] 2>/dev/null || continue
+  # skip the WaveOS installation stick
+  [ "$(dd if=$d bs=1 skip=32769 count=5 2>/dev/null)" = CD001 ] && continue
+  echo "$d  $(( $(cat $s/size) / 1953125 )) GB  $(cat $s/device/model 2>/dev/null)"
+done

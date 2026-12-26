@@ -1,0 +1,17 @@
+#!/bin/sh
+f="/root/Downloads/$1"
+[ -f "$f" ] || { echo "Файл не найден / File not found"; exit 1; }
+fw=/lib/firmware; t=$(mktemp -d); trap 'rm -rf $t' EXIT
+case "$f" in
+  *.ko) insmod "$f" || { echo "Модуль не подходит к этому ядру $(uname -r)"; exit 1; }
+        mkdir -p $fw/../modules-wave; cp "$f" /lib/modules-wave/; echo "Модуль загружен";;
+  *.bin|*.fw|*.ucode|*.ucode.zst|*.fw.zst|*.bin.zst) cp "$f" $fw/; echo "Прошивка скопирована в $fw";;
+  *.zip|*.tar|*.tar.gz|*.tgz|*.tar.xz|*.tar.bz2)
+      case "$f" in *.zip) unzip -q "$f" -d $t;; *) tar -xf "$f" -C $t;; esac || { echo "Не удалось распаковать"; exit 1; }
+      n=0; for x in $(find $t -type f \( -name '*.bin' -o -name '*.fw' -o -name '*.ucode' \)); do cp "$x" $fw/; echo "+ ${x##*/}"; n=$((n+1)); done
+      for x in $(find $t -type f -name '*.ko'); do insmod "$x" && mkdir -p /lib/modules-wave && cp "$x" /lib/modules-wave/ && n=$((n+1)); done
+      [ $n -gt 0 ] || { echo "Нет прошивок или модулей (.bin .fw .ucode .ko)."; echo "Исходники и .exe установить нельзя."; exit 1; };;
+  *) echo "Этот формат не поддерживается: драйверы Windows (.exe) не подойдут."; exit 1;;
+esac
+for d in /sys/bus/pci/devices/* /sys/bus/usb/devices/*:*; do [ -e $d/driver ] && continue; bus=pci; case ${d##*/} in *-*) bus=usb;; esac; echo ${d##*/} > /sys/bus/$bus/drivers_probe 2>/dev/null; done
+[ -f /etc/wave-installed ] && echo "Перезагрузите компьютер / Reboot" || echo "Без установки на диск файл пропадёт после выключения"

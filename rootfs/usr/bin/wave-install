@@ -1,0 +1,55 @@
+#!/bin/sh
+set -e
+d=$1
+wave-disks | grep -q "^$d " || { echo "Bad disk"; exit 1; }
+[ -f /etc/wave-installed ] && { echo "Boot from the USB stick to install"; exit 1; }
+src=
+for s in /dev/sr? /dev/sd? /dev/sd?? /dev/mmcblk?; do
+  [ -b $s ] || continue
+  mount -t iso9660 -o ro $s /newroot 2>/dev/null || continue
+  if [ -f /newroot/boot/initramfs.gz ]; then src=$s; break; fi
+  umount /newroot
+done
+[ -n "$src" ] || { echo "USB stick not found / Флешка не найдена"; exit 1; }
+grep -q "^$d" /proc/mounts && { echo "Disk is in use"; exit 1; }
+echo "1/4 Разметка / Partitioning"
+dd if=/dev/zero of=$d bs=1M count=2 2>/dev/null
+efi=; [ -d /sys/firmware/efi ] && efi=1
+if [ $efi ]; then printf 'label: gpt\nstart=2048, size=200M, type=U\ntype=L\n' | sfdisk -q $d
+else echo 'start=2048, type=83, bootable' | sfdisk -q --label dos $d; fi
+sleep 2; case $d in *[0-9]) p=${d}p;; *) p=$d;; esac
+echo "2/4 Форматирование / Formatting"
+if [ $efi ]; then esp=${p}1; p=${p}2; mkfs.vfat $esp >/dev/null; else p=${p}1; fi
+mke2fs -q -F -t ext4 -L WaveOS $p
+mount -t ext4 $p /mnt
+echo "3/4 Копирование / Copying"
+for x in bin sbin usr etc root opt var init; do cp -a /$x /mnt/; done
+ln -s usr/lib /mnt/lib; [ -e /lib64 ] && cp -a /lib64 /mnt/
+mkdir -p /mnt/dev /mnt/proc /mnt/sys /mnt/tmp /mnt/mnt /mnt/newroot /mnt/run /mnt/boot
+cp /newroot/boot/bzImage /newroot/boot/initramfs.gz /newroot/boot/splash.png /mnt/boot/; umount /newroot; mkdir -p /mnt/boot/grub/fonts; cp /usr/share/grub/unicode.pf2 /mnt/boot/grub/fonts/
+echo "${2:-ru}" > /mnt/etc/wave-lang; touch /mnt/etc/wave-installed
+echo "4/4 Загрузчик / Bootloader"
+if [ $efi ]; then
+  mkdir -p /mnt/boot/efi; mount -t vfat $esp /mnt/boot/efi
+  grub-install --target=x86_64-efi --efi-directory=/mnt/boot/efi --boot-directory=/mnt/boot --removable --no-nvram --no-uefi-secure-boot
+  umount /mnt/boot/efi
+else grub-install --target=i386-pc --boot-directory=/mnt/boot $d; fi
+u=$(blkid $p | sed -n 's/.* UUID="\([^"]*\)".*/\1/p')
+cat > /mnt/boot/grub/grub.cfg <<G
+set timeout=2
+insmod all_video
+insmod gfxterm
+insmod png
+set gfxmode=1024x768x32,1024x768,auto
+set gfxpayload=keep
+search --no-floppy --fs-uuid --set=root $u
+if loadfont /boot/grub/fonts/unicode.pf2; then terminal_output gfxterm; background_image /boot/splash.png; fi
+menuentry "WaveOS 4" {
+  echo "Загрузка WaveOS 4..."
+  search --no-floppy --fs-uuid --set=root $u
+  linux /boot/bzImage quiet loglevel=3 vt.global_cursor_default=0 video=efifb:1024x768 waveroot=UUID=$u
+  initrd /boot/initramfs.gz
+}
+G
+sync; umount /mnt
+echo "Выньте флешку и перезагрузите / Remove the stick and reboot"

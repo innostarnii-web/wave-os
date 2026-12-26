@@ -1,0 +1,25 @@
+#!/bin/sh
+i=; for d in /sys/class/net/*; do [ -d $d/wireless ] && { i=${d##*/}; break; }; done
+[ -n "$i" ] || { echo "No Wi-Fi adapter / Адаптер Wi-Fi не найден" >&2; exit 1; }
+ip link set $i up
+up(){
+  killall wpa_supplicant 2>/dev/null; sleep 1
+  wpa_supplicant -B -i $i -c /etc/wpa.conf >/dev/null 2>&1 || exit 1
+  n=0; while [ $n -lt 20 ]; do iw dev $i link | grep -q Connected && break; sleep 1; n=$((n+1)); done
+  iw dev $i link | grep -q Connected || { echo "Not connected (password?) / Не подключено"; exit 1; }
+  sleep 4
+  iw dev $i link | grep -q Connected || { echo "Неверный пароль? / Wrong password?"; exit 1; }
+  udhcpc -n -q -t 8 -i $i >/dev/null 2>&1 || { echo "Нет адреса от роутера: проверьте пароль"; exit 1; }
+  echo "Connected / Подключено"
+}
+case $1 in
+  scan) iw dev $i scan 2>/dev/null | sed -n 's/^\tSSID: //p' | grep -v '^\\x00' | sort -u | while IFS= read -r s; do [ -n "$s" ] && printf '%b\n' "$(printf %s "$s")"; done;;
+  connect)
+    hex=$(printf %s "$2" | od -An -tx1 | tr -d ' \n')
+    if [ -z "$3" ]; then printf 'network={\n ssid=%s\n key_mgmt=NONE\n}\n' $hex > /etc/wpa.conf
+    else psk=$(printf '%s\n' "$3" | wpa_passphrase x | sed -n 's/^\tpsk=//p')
+      [ -n "$psk" ] || { echo "Password must be 8-63 characters"; exit 1; }
+      printf 'network={\n ssid=%s\n psk=%s\n}\n' $hex $psk > /etc/wpa.conf; fi
+    chmod 600 /etc/wpa.conf; up;;
+  auto) up;;
+esac

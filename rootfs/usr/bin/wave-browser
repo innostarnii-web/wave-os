@@ -1,0 +1,6 @@
+#!/bin/sh
+export HOME=/root TERM=linux
+mkdir -p /root/Downloads /var/run; rm -f /tmp/browser.log
+gpm -m /dev/input/mice -t imps2 >/dev/null 2>&1
+links2 -g -driver fb -download-dir /root/Downloads/ https://lite.duckduckgo.com/lite/ 2>/tmp/b.err || head -c 600 /tmp/b.err > /tmp/browser.log
+killall gpm 2>/dev/null

@@ -1,0 +1,13 @@
+#!/bin/sh
+# first line: lang = python | c | cpp | sh ; the code follows
+[ -f "$1" ] || { echo "usage: run FILE"; exit 1; }
+lang=$(head -n1 "$1" | tr -d '\r' | sed -n 's/^lang *= *\([a-z+]*\).*/\1/p')
+t=$(mktemp -d); trap 'rm -rf $t' EXIT
+need(){ [ -x $1 ] || { echo "Not downloaded yet: open Code on the desktop / Скачайте через значок «Код»"; exit 1; }; }
+case $lang in
+  sh) tail -n +2 "$1" > $t/a.sh; sh $t/a.sh;;
+  python) need /opt/python/bin/python3; tail -n +2 "$1" > $t/a.py; /opt/python/bin/python3 $t/a.py;;
+  c) need /opt/ziglang/zig; tail -n +2 "$1" > $t/a.c; /opt/ziglang/zig cc $t/a.c -target x86_64-linux-musl -o $t/a && $t/a;;
+  cpp|c++) need /opt/ziglang/zig; tail -n +2 "$1" > $t/a.cpp; /opt/ziglang/zig c++ $t/a.cpp -target x86_64-linux-musl -o $t/a && $t/a;;
+  *) echo "unknown lang: '$lang'";;
+esac
