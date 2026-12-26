@@ -8,7 +8,7 @@
 
 **Что есть:** рабочий стол, терминал, простой браузер (links2, без JavaScript), установка на диск, Wi-Fi, установка прошивок, докачка Python и C/C++, запуск файлов командой `run`.
 
-**Запуск:** скачайте `WaveOS4.iso` из Releases, запишите на флешку в Rufus в режиме **DD**. BIOS и UEFI, только x86_64, Secure Boot отключить.
+**Запуск:** скачайте репозиторий (Code → Download ZIP), запустите `build/join.bat` (Linux: `build/join.sh`), запишите полученный `WaveOS4.iso` на флешку в Rufus в режиме **DD**. BIOS и UEFI, только x86_64, Secure Boot отключить.
 
 **Внимание:** установка стирает выбранный диск целиком.
 
@@ -30,7 +30,7 @@ A small hobby OS built on Linux 6.12.123 with its own desktop that draws straigh
 
 **Features:** desktop, terminal, simple browser (links2, no JavaScript), disk installer, Wi-Fi, firmware installer, on-demand Python and C/C++, and a `run` command for code files.
 
-**Usage:** download `WaveOS4.iso` from Releases and write it to a USB stick with Rufus in **DD** mode. BIOS and UEFI, x86_64 only, Secure Boot must be off.
+**Usage:** download the repository (Code → Download ZIP), run `build/join.bat` (Linux: `build/join.sh`) and write the resulting `WaveOS4.iso` to a USB stick with Rufus in **DD** mode. BIOS and UEFI, x86_64 only, Secure Boot must be off.
 
 **Warning:** installing erases the whole selected disk.
 
